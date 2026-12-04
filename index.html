@@ -202,10 +202,18 @@
     <p class="standfirst">Choose what goes to press tonight. <span id="press-date"></span></p>
   </header>
 
-  <!-- One-time sign-in -->
+  <!-- Her sign-in: Google, once per phone -->
+  <section class="gate" id="google-gate" hidden>
+    <h2 class="section-head">Welcome, Dear Reader</h2>
+    <p>Sign in with your Google account to choose what goes in your paper. You only do this once.</p>
+    <button id="google-signin">Sign in with Google</button>
+    <p class="status" id="google-status" role="status"></p>
+  </section>
+
+  <!-- Publisher's Desk sign-in: the publisher's press pass -->
   <section class="gate" id="gate" hidden>
-    <h2 class="section-head">Your Press Pass</h2>
-    <p>Paste the press pass you were given. You only do this once on this phone.</p>
+    <h2 class="section-head">Publisher's Press Pass</h2>
+    <p>Paste your press pass. You only do this once on this device.</p>
     <label for="token-input" class="section-sub" style="display:block">Press pass</label>
     <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
     <button id="token-save">Enter the press room</button>
@@ -213,6 +221,7 @@
   </section>
 
   <main id="app" hidden>
+   <div id="reader" hidden>
     <h2 class="section-head">Sections</h2>
     <p class="section-sub">Flip a switch and it runs in tomorrow's paper.</p>
     <div id="sections"></div>
@@ -235,10 +244,12 @@
       <button id="save" disabled>Send to press</button>
       <p class="status" id="status" role="status"></p>
     </div>
+   </div>
 
     <!-- Publisher's Desk: shown when the app is opened with #desk -->
     <section id="admin" hidden>
       <h2 class="section-head">Publisher's Desk</h2>
+      <p class="section-sub">Her section, delivery-time and tone choices live in her own Google account; the press reads them each morning.</p>
       <p class="section-sub">Changes reach the press immediately.</p>
 
       <div class="field"><label for="a-paper">Paper name</label><input id="a-paper"></div>
@@ -279,9 +290,9 @@
         <div class="hint">One https URL per line</div>
       </div>
       <div class="field">
-        <label for="a-cals">Calendar URLs (iCal/ICS)</label>
+        <label for="a-cals">Extra calendars (iCal/ICS)</label>
         <textarea id="a-cals"></textarea>
-        <div class="hint">One per line — Google Calendar's "Secret address in iCal format", or a public iCloud calendar link (https, not webcal)</div>
+        <div class="hint">Optional. Her Google Calendar comes in automatically; add other calendars here (e.g. a shared iCloud calendar link), one https URL per line</div>
       </div>
       <div class="field">
         <label for="a-printer">Printer email address</label><input id="a-printer" inputmode="email" placeholder="something@hpeprint.com">
@@ -301,14 +312,108 @@
 
   <footer>
     <span>The Morning Star · printed nightly with love</span>
-    <button class="linklike" id="signout" hidden>Forget press pass on this device</button>
+    <span id="whoami" hidden></span>
+    <button class="linklike" id="signout" hidden>Sign out on this device</button>
   </footer>
 </div>
 
 <script>
-  // ---------------- GitHub storage ----------------
-  // The private repo is the database: prefs.json (hers), config.json (publisher's),
-  // data/preview.json on branch claude/proof (nightly proof).
+  // ---------------- Her Google account ----------------
+  // Her choices are saved as prefs.json in her Google Drive's hidden app folder
+  // (scope drive.appdata: this app can see only its own file, nothing else in her
+  // Drive). The morning press reads the same file with the key she approved once.
+  // Sign-in is Google's own page (OAuth implicit flow): no password ever touches
+  // this app, and the hour-long token is renewed silently after the first time.
+  const GOOGLE_CLIENT_ID = "REPLACE_WITH_GOOGLE_CLIENT_ID";
+  const SCOPES = "https://www.googleapis.com/auth/drive.appdata email";
+  const GKEY = "morningStarGoogle";      // { token, exp, email }
+  const DRAFT_KEY = "morningStarDraft";  // her unsaved choices across a sign-in hop
+  const REDIRECT = location.origin + location.pathname;
+
+  function store(key, value) {
+    try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  let google = load(GKEY);
+  const googleValid = () => google && google.token && google.exp > Date.now() + 60000;
+
+  function googleSignIn(silent) {
+    const state = crypto.getRandomValues(new Uint32Array(4)).join("-");
+    store("oauthState", state);
+    const params = new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID, redirect_uri: REDIRECT, response_type: "token",
+      scope: SCOPES, include_granted_scopes: "true", state,
+    });
+    if (silent) params.set("prompt", "none");
+    if (google && google.email) params.set("login_hint", google.email);
+    location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + params);
+  }
+
+  // Returns "ok" | "retry-visible" | null (no OAuth reply in the URL)
+  function takeOAuthReply() {
+    if (!/[#&](access_token|error)=/.test(location.hash)) return null;
+    const q = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, "", REDIRECT);
+    const expected = load("oauthState");
+    store("oauthState", null);
+    if (!expected || q.get("state") !== expected) return "retry-visible";
+    if (q.get("access_token")) {
+      google = { token: q.get("access_token"),
+                 exp: Date.now() + (parseInt(q.get("expires_in"), 10) || 3600) * 1000,
+                 email: google && google.email };
+      store(GKEY, google);
+      return "ok";
+    }
+    return "retry-visible";  // e.g. interaction_required after a silent attempt
+  }
+
+  class AuthError extends Error {}
+  async function gapi(url, opts = {}) {
+    const res = await fetch(url, { ...opts, cache: "no-store",
+      headers: { "Authorization": "Bearer " + google.token, ...(opts.headers || {}) } });
+    if (res.status === 401) throw new AuthError("google");
+    if (!res.ok) throw new Error("google " + res.status);
+    return res;
+  }
+  const DRIVE = "https://www.googleapis.com/drive/v3/files";
+  const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+  let prefsFileId = null;
+
+  async function readPrefs() {
+    const q = new URLSearchParams({ spaces: "appDataFolder", q: "name = 'prefs.json'",
+                                    fields: "files(id)", orderBy: "modifiedTime desc" });
+    const files = (await (await gapi(DRIVE + "?" + q)).json()).files || [];
+    if (!files.length) return null;
+    prefsFileId = files[0].id;
+    return (await gapi(DRIVE + "/" + prefsFileId + "?alt=media")).json();
+  }
+  async function writePrefs(data) {
+    const body = JSON.stringify(data, null, 2);
+    if (prefsFileId) {
+      await gapi(UPLOAD + "/" + prefsFileId + "?uploadType=media",
+                 { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
+      return;
+    }
+    const boundary = "morningstar" + Date.now();
+    const meta = JSON.stringify({ name: "prefs.json", parents: ["appDataFolder"], mimeType: "application/json" });
+    const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n`
+                    + `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+    const res = await gapi(UPLOAD + "?uploadType=multipart&fields=id",
+                           { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: multipart });
+    prefsFileId = (await res.json()).id;
+  }
+  async function fetchEmail() {
+    try {
+      const info = await (await gapi("https://www.googleapis.com/oauth2/v3/userinfo")).json();
+      if (info.email) { google.email = info.email; store(GKEY, google); }
+    } catch (e) { /* only used as a sign-in hint */ }
+  }
+
+  // ---------------- GitHub storage (Publisher's Desk only) ----------------
+  // The private repo holds config.json (publisher's settings) and, on branch
+  // claude/proof, data/preview.json (the nightly proof).
   const REPO = "Beekasha/morning-newspaper";
   const API = "https://api.github.com/repos/" + REPO + "/contents/";
   const TOKEN_KEY = "morningStarPressPass";
@@ -424,7 +529,7 @@
   const saveBtn = document.getElementById("save");
   const statusEl = document.getElementById("status");
   const requestEl = document.getElementById("request");
-  let prefsFile = { data: {}, sha: null };
+  let prefsData = {};
 
   function validTime(t) {
     return /^([01]\d|2[0-3]):[0-5]\d$/.test(t) && t >= EARLIEST && t <= LATEST;
@@ -453,27 +558,35 @@
     timeEl.value = validTime(p.print_time) ? p.print_time : DEFAULT_TIME;
   }
 
-  saveBtn.addEventListener("click", async () => {
+  async function savePrefs(form) {
+    saveBtn.disabled = true;
+    statusEl.className = "status";
+    statusEl.textContent = "Setting type…";
+    try {
+      const merged = { ...prefsData, ...form, saved_at: new Date().toISOString() };
+      await writePrefs(merged);
+      prefsData = merged;
+      store(DRAFT_KEY, null);
+      statusEl.className = "status ok";
+      statusEl.textContent = "Stop the presses — tomorrow's edition is set. ✓";
+    } catch (e) {
+      if (e instanceof AuthError) {  // token ran out: keep her choices, renew, save on return
+        store(DRAFT_KEY, form);
+        googleSignIn(true);
+        return;
+      }
+      handleError(e, statusEl);
+    }
+    saveBtn.disabled = false;
+  }
+  saveBtn.addEventListener("click", () => {
     const form = readForm();
     if (!validTime(form.print_time)) {
       statusEl.className = "status err";
       statusEl.textContent = "Pick a delivery time between 4:30 AM and noon.";
       return;
     }
-    saveBtn.disabled = true;
-    statusEl.className = "status";
-    statusEl.textContent = "Setting type…";
-    try {
-      const merged = { ...prefsFile.data, ...form };
-      prefsFile.sha = await writeJson("prefs.json", merged, prefsFile.sha,
-        "Reader updated tomorrow's edition", fresh => ({ ...fresh, ...form }));
-      prefsFile.data = merged;
-      statusEl.className = "status ok";
-      statusEl.textContent = "Stop the presses — tomorrow's edition is set. ✓";
-    } catch (e) {
-      handleError(e, statusEl);
-    }
-    saveBtn.disabled = false;
+    savePrefs(form);
   });
 
   // ---------------- Publisher's Desk ----------------
@@ -637,74 +750,119 @@
 
   // ---------------- Sign-in & startup ----------------
   const gateEl = document.getElementById("gate");
+  const googleGate = document.getElementById("google-gate");
+  const googleStatus = document.getElementById("google-status");
   const appEl = document.getElementById("app");
+  const readerEl = document.getElementById("reader");
   const gateStatus = document.getElementById("gate-status");
   const signoutBtn = document.getElementById("signout");
+  const whoamiEl = document.getElementById("whoami");
+  const DESK = location.hash === "#desk";
 
   function handleError(e, target) {
     target.className = "status err";
     if (e instanceof PassError) {
-      target.textContent = "The press pass was refused — it may have expired. Ask the publisher for a new one.";
+      target.textContent = "The press pass was refused — it may have expired. Make a new one.";
       signoutBtn.hidden = false;
     } else {
       target.textContent = "Couldn't reach the press room. Check your connection and try again.";
     }
   }
 
-  async function start() {
-    gateEl.hidden = true;
+  // ----- Hers: Google -----
+  function showGoogleGate(message) {
+    appEl.hidden = true;
+    googleGate.hidden = false;
+    googleStatus.className = message ? "status err" : "status";
+    googleStatus.textContent = message || "";
+  }
+  async function startReader() {
+    googleGate.hidden = true;
     appEl.hidden = false;
+    readerEl.hidden = false;
     signoutBtn.hidden = false;
     statusEl.className = "status";
     statusEl.textContent = "Fetching tomorrow's plans…";
     try {
-      const p = await readJson("prefs.json");
-      if (p) { prefsFile = p; fillForm(p.data); }
+      if (!google.email) await fetchEmail();
+      if (google.email) { whoamiEl.textContent = "Signed in as " + google.email; whoamiEl.hidden = false; }
+      const saved = await readPrefs();
+      if (saved) { prefsData = saved; fillForm(saved); }
       saveBtn.disabled = false;
-      statusEl.textContent = "The press room is listening.";
+      const draft = load(DRAFT_KEY);
+      if (draft) { fillForm(draft); savePrefs(draft); return; }
+      statusEl.textContent = saved ? "The press room is listening." : "Your first edition is waiting for your choices.";
     } catch (e) {
-      if (e instanceof PassError) { showGate("That press pass didn't work. Check it and try again."); return; }
+      if (e instanceof AuthError) { googleSignIn(true); return; }
       handleError(e, statusEl);
-      return;
-    }
-    if (location.hash === "#desk") {
-      adminEl.hidden = false;
-      try {
-        const c = await readJson("config.json");
-        if (c) { configFile = c; fillAdmin(c.data); }
-        adminSave.disabled = false;
-      } catch (e) { handleError(e, adminStatus); }
-      try {
-        const proof = await readJson("data/preview.json", "claude/proof");
-        if (proof) renderProof(proof.data);
-      } catch (e) { /* no proof yet */ }
     }
   }
+  document.getElementById("google-signin").addEventListener("click", () => googleSignIn(false));
 
+  // ----- The publisher's: GitHub press pass -----
   function showGate(message) {
     appEl.hidden = true;
     gateEl.hidden = false;
     gateStatus.className = message ? "status err" : "status";
     gateStatus.textContent = message || "";
   }
-
+  async function startDesk() {
+    gateEl.hidden = true;
+    appEl.hidden = false;
+    adminEl.hidden = false;
+    signoutBtn.hidden = false;
+    try {
+      const c = await readJson("config.json");
+      if (c) { configFile = c; fillAdmin(c.data); }
+      adminSave.disabled = false;
+    } catch (e) {
+      if (e instanceof PassError) { showGate("That press pass didn't work. Check it and try again."); return; }
+      handleError(e, adminStatus);
+      return;
+    }
+    try {
+      const proof = await readJson("data/preview.json", "claude/proof");
+      if (proof) renderProof(proof.data);
+    } catch (e) { /* no proof yet */ }
+  }
   document.getElementById("token-save").addEventListener("click", () => {
     const value = document.getElementById("token-input").value.trim();
     if (!value) return;
     token = value;
     try { localStorage.setItem(TOKEN_KEY, token); } catch (e) { /* kept for this visit only */ }
     document.getElementById("token-input").value = "";
-    start();
+    startDesk();
   });
-  signoutBtn.addEventListener("click", () => {
-    try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
-    token = null;
-    signoutBtn.hidden = true;
-    showGate("");
-  });
-  window.addEventListener("hashchange", () => { if (token) location.reload(); });
 
-  if (token) start(); else showGate("");
+  signoutBtn.addEventListener("click", () => {
+    if (DESK) {
+      try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+      token = null;
+      signoutBtn.hidden = true;
+      showGate("");
+    } else {
+      if (google && google.token)  // let Google forget this app's sign-in too
+        fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(google.token), { method: "POST" }).catch(() => {});
+      google = null;
+      store(GKEY, null);
+      store(DRAFT_KEY, null);
+      signoutBtn.hidden = true;
+      whoamiEl.hidden = true;
+      showGoogleGate("");
+    }
+  });
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#desk" || DESK) location.reload();
+  });
+
+  if (DESK) {
+    token ? startDesk() : showGate("");
+  } else {
+    const reply = takeOAuthReply();
+    if (googleValid()) startReader();
+    else if (reply === null && google && google.email) googleSignIn(true);  // renew quietly
+    else showGoogleGate(reply === "retry-visible" ? "Google needs you to sign in again." : "");
+  }
 </script>
 </body>
 </html>
