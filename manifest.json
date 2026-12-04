@@ -1,0 +1,8 @@
+{
+  "name": "The Morning Star",
+  "short_name": "Morning Star",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#f6f1e7",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}

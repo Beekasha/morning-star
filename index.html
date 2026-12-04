@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Morning Star">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Tomorrow's Edition</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,600;0,800;1,500&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  :root {
+    /* newsprint by day, the night desk after dark; layout: one narrow column like a folded paper */
+    --paper: #f6f1e7;
+    --ink: #221c14;
+    --muted: #6f6454;
+    --rule: #cdc2ae;
+    --accent: #8c2f23;
+    --card: #fbf7ef;
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-masthead: 'UnifrakturMaguntia', 'Playfair Display', Georgia, serif;
+    --font-body: 'Lora', Georgia, serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #16130e; --ink: #eae1cf; --muted: #a2967f;
+      --rule: #42392c; --accent: #d26a54; --card: #201b14;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  .sheet { max-width: 560px; margin: 0 auto; }
+
+  header { text-align: center; border-bottom: 3px double var(--ink); padding-bottom: 14px; }
+  .masthead { font-family: var(--font-masthead); font-weight: 400; font-size: 44px; line-height: 1; }
+  .ears { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.12em;
+          text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--ink);
+          padding-bottom: 6px; margin-bottom: 12px; }
+  .standfirst { font-style: italic; color: var(--muted); margin-top: 8px; }
+  #press-date { font-weight: 600; color: var(--ink); font-style: normal; }
+
+  .section-head {
+    font-family: var(--font-display); font-weight: 800; font-size: 14px;
+    letter-spacing: 0.16em; text-transform: uppercase; text-align: center;
+    border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink);
+    padding: 6px 0; margin: 26px 0 4px;
+  }
+  .section-sub { text-align: center; font-size: 13px; font-style: italic; color: var(--muted); margin-bottom: 12px; }
+
+  .toggle-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 4px; border-bottom: 1px solid var(--rule);
+  }
+  .toggle-row:last-of-type { border-bottom: none; }
+  .toggle-text { flex: 1; min-width: 0; }
+  .toggle-title { font-family: var(--font-display); font-weight: 600; font-size: 17px; }
+  .toggle-desc { font-size: 13.5px; color: var(--muted); font-style: italic; }
+
+  .switch { position: relative; flex: none; width: 52px; height: 30px; }
+  .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .slider {
+    position: absolute; inset: 0; pointer-events: none;
+    background: var(--rule); border-radius: 30px; transition: background 0.18s;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 24px; height: 24px; border-radius: 50%;
+    left: 3px; top: 3px; background: var(--paper); border: 1px solid var(--muted);
+    transition: transform 0.18s;
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(22px); }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .chip { position: relative; }
+  .chip input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .chip span {
+    display: inline-block; padding: 8px 16px; border: 1.5px solid var(--ink);
+    border-radius: 999px; font-size: 14.5px; font-family: var(--font-display);
+  }
+  .chip input:checked + span { background: var(--ink); color: var(--paper); }
+  .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  textarea {
+    width: 100%; min-height: 96px; padding: 12px;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--rule); border-radius: 4px;
+    font-family: var(--font-body); font-size: 15px; font-style: italic;
+    resize: vertical;
+  }
+  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+  .delivery { display: flex; justify-content: center; }
+  .delivery input[type="time"] {
+    font-family: var(--font-display); font-weight: 800; font-size: 30px;
+    background: var(--card); color: var(--ink);
+    border: 1.5px solid var(--ink); border-radius: 4px;
+    padding: 8px 16px; text-align: center; min-width: 190px;
+  }
+  .delivery input[type="time"]:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .pressroom { margin-top: 30px; text-align: center; }
+  .pressroom button, .gate button {
+    font-family: var(--font-display); font-weight: 800; font-size: 18px;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    background: var(--accent); color: #fdf9f0;
+    border: none; border-radius: 4px; padding: 16px 34px;
+    cursor: pointer; width: 100%;
+  }
+  .pressroom button:disabled, .gate button:disabled { opacity: 0.45; cursor: default; }
+  .pressroom button:focus-visible, .gate button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .status { margin-top: 12px; font-size: 14px; font-style: italic; color: var(--muted); min-height: 1.4em; }
+  .status.ok { color: var(--accent); }
+  .status.err { color: var(--accent); font-style: normal; font-weight: 600; }
+
+  .notice {
+    margin-top: 18px; border: 1.5px solid var(--rule); background: var(--card);
+    border-radius: 4px; padding: 12px 14px; font-size: 14px; color: var(--muted);
+  }
+  .notice strong { color: var(--ink); }
+
+  /* Press pass (one-time sign-in) */
+  .gate { margin-top: 26px; text-align: center; }
+  .gate p { margin-bottom: 14px; color: var(--muted); font-style: italic; }
+  .gate input {
+    width: 100%; padding: 12px; margin-bottom: 14px;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--rule); border-radius: 4px;
+    font-family: ui-monospace, Menlo, monospace; font-size: 14px;
+  }
+  .gate input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+  /* Publisher's Desk */
+  #admin { margin-top: 40px; border-top: 3px double var(--ink); }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-family: var(--font-display); font-weight: 600;
+    font-size: 14px; margin-bottom: 4px;
+  }
+  .field .hint { font-size: 12px; color: var(--muted); font-style: italic; margin-top: 3px; }
+  .field input, .field select {
+    width: 100%; padding: 10px 12px;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--rule); border-radius: 4px;
+    font-family: var(--font-body); font-size: 15px;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .field textarea { min-height: 72px; font-style: normal; }
+  .field-row { display: flex; gap: 10px; }
+  .field-row .field { flex: 1; min-width: 0; }
+
+  /* Proof sheet */
+  #proof {
+    border: 1.5px solid var(--rule); background: var(--card);
+    border-radius: 4px; padding: 18px 16px; margin-top: 10px;
+  }
+  #proof .p-mast { font-family: var(--font-masthead); font-size: 30px; text-align: center; line-height: 1; }
+  #proof .p-date { text-align: center; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+                   border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink);
+                   padding: 3px 0; margin: 8px 0 12px; }
+  #proof .p-weather { text-align: center; font-size: 12.5px; font-style: italic; color: var(--muted); margin-bottom: 10px; }
+  #proof h3 { font-family: var(--font-display); font-weight: 800; font-size: 19px; line-height: 1.12; text-wrap: balance; }
+  #proof .p-sub { font-family: var(--font-display); font-style: italic; font-size: 14px; color: var(--muted); margin: 2px 0 8px; }
+  #proof p { font-size: 13.5px; margin-bottom: 7px; }
+  #proof .p-head { font-family: var(--font-display); font-weight: 700; font-size: 11px;
+                   letter-spacing: 0.14em; text-transform: uppercase;
+                   border-top: 1.5px solid var(--ink); padding-top: 5px; margin: 12px 0 6px; }
+  #proof .p-item { font-size: 13px; margin-bottom: 5px; }
+  #proof .p-item .t { font-weight: 600; }
+  #proof .p-item .m { color: var(--muted); font-style: italic; }
+  #proof .p-brief-h { font-family: var(--font-display); font-weight: 700; font-size: 14px; line-height: 1.15; }
+  #proof .p-src { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+  #proof .p-note { border: 2px double var(--ink); text-align: center; padding: 8px 10px; margin-top: 12px; font-style: italic; font-size: 13px; }
+
+  .linklike { background: none; border: none; color: var(--muted); font: inherit; font-size: 11px;
+              letter-spacing: 0.14em; text-transform: uppercase; text-decoration: underline; cursor: pointer; }
+  [hidden] { display: none !important; }
+  footer { margin-top: 36px; text-align: center; font-size: 11px; letter-spacing: 0.14em;
+           text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--ink); padding-top: 10px;
+           display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  @media (prefers-reduced-motion: reduce) { .slider, .slider::before { transition: none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="ears"><span>Press desk</span><span>Circulation: 1</span></div>
+  <header>
+    <h1 class="masthead">The Morning Star</h1>
+    <p class="standfirst">Choose what goes to press tonight. <span id="press-date"></span></p>
+  </header>
+
+  <!-- One-time sign-in -->
+  <section class="gate" id="gate" hidden>
+    <h2 class="section-head">Your Press Pass</h2>
+    <p>Paste the press pass you were given. You only do this once on this phone.</p>
+    <label for="token-input" class="section-sub" style="display:block">Press pass</label>
+    <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+    <button id="token-save">Enter the press room</button>
+    <p class="status" id="gate-status" role="status"></p>
+  </section>
+
+  <main id="app" hidden>
+    <h2 class="section-head">Sections</h2>
+    <p class="section-sub">Flip a switch and it runs in tomorrow's paper.</p>
+    <div id="sections"></div>
+
+    <h2 class="section-head">Delivery</h2>
+    <p class="section-sub">Your paper is on the tray by… (any time from 4:30 AM to noon)</p>
+    <div class="delivery">
+      <input type="time" id="print-time" min="04:30" max="12:00" step="60" aria-label="Delivery time">
+    </div>
+
+    <h2 class="section-head">Editorial Tone</h2>
+    <p class="section-sub">How the paper speaks to you.</p>
+    <div class="chips" id="tones" role="radiogroup" aria-label="Editorial tone"></div>
+
+    <h2 class="section-head">Letters to the Editor</h2>
+    <p class="section-sub">Any request for tomorrow — a poem, a pep talk, extra sports, anything.</p>
+    <textarea id="request" aria-label="Request for the editor" placeholder="Dear Editor, tomorrow I would like…"></textarea>
+
+    <div class="pressroom">
+      <button id="save" disabled>Send to press</button>
+      <p class="status" id="status" role="status"></p>
+    </div>
+
+    <!-- Publisher's Desk: shown when the app is opened with #desk -->
+    <section id="admin" hidden>
+      <h2 class="section-head">Publisher's Desk</h2>
+      <p class="section-sub">Changes reach the press immediately.</p>
+
+      <div class="field"><label for="a-paper">Paper name</label><input id="a-paper"></div>
+      <div class="field"><label for="a-motto">Motto</label><input id="a-motto"></div>
+      <div class="field-row">
+        <div class="field"><label for="a-recipient">The reader</label><input id="a-recipient" placeholder="Her name"></div>
+        <div class="field"><label for="a-sender">The publisher</label><input id="a-sender" placeholder="Your name"></div>
+      </div>
+      <div class="field">
+        <label for="a-sign">Her star sign</label>
+        <select id="a-sign"></select>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="a-city">City</label><input id="a-city"></div>
+        <div class="field"><label for="a-unit">Degrees</label>
+          <select id="a-unit"><option value="fahrenheit">°F</option><option value="celsius">°C</option></select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="a-lat">Latitude</label><input id="a-lat" inputmode="decimal"></div>
+        <div class="field"><label for="a-lon">Longitude</label><input id="a-lon" inputmode="decimal"></div>
+      </div>
+      <div class="field">
+        <label for="a-tz">Timezone</label>
+        <select id="a-tz">
+          <option value="America/New_York">Eastern — New York</option>
+          <option value="America/Chicago">Central — Chicago</option>
+          <option value="America/Denver">Mountain — Denver</option>
+          <option value="America/Phoenix">Arizona — Phoenix</option>
+          <option value="America/Los_Angeles">Pacific — Los Angeles</option>
+          <option value="America/Anchorage">Alaska — Anchorage</option>
+          <option value="Pacific/Honolulu">Hawaii — Honolulu</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="a-feeds">News feeds (RSS)</label>
+        <textarea id="a-feeds"></textarea>
+        <div class="hint">One https URL per line</div>
+      </div>
+      <div class="field">
+        <label for="a-cals">Calendar URLs (iCal/ICS)</label>
+        <textarea id="a-cals"></textarea>
+        <div class="hint">One per line — Google Calendar's "Secret address in iCal format", or a public iCloud calendar link (https, not webcal)</div>
+      </div>
+      <div class="field">
+        <label for="a-printer">Printer email address</label><input id="a-printer" inputmode="email" placeholder="something@hpeprint.com">
+        <div class="hint">The printer's email-to-print address (HP ePrint / Epson Connect / Canon)</div>
+      </div>
+
+      <div class="pressroom">
+        <button id="admin-save" disabled>Save press settings</button>
+        <p class="status" id="admin-status" role="status"></p>
+      </div>
+
+      <h2 class="section-head">Proof Sheet</h2>
+      <p class="section-sub" id="proof-meta">No proof yet — one is typeset every evening at 9 PM.</p>
+      <div id="proof" hidden></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>The Morning Star · printed nightly with love</span>
+    <button class="linklike" id="signout" hidden>Forget press pass on this device</button>
+  </footer>
+</div>
+
+<script>
+  // ---------------- GitHub storage ----------------
+  // The private repo is the database: prefs.json (hers), config.json (publisher's),
+  // data/preview.json on branch claude/proof (nightly proof).
+  const REPO = "Beekasha/morning-newspaper";
+  const API = "https://api.github.com/repos/" + REPO + "/contents/";
+  const TOKEN_KEY = "morningStarPressPass";
+
+  let token = null;
+  try { token = localStorage.getItem(TOKEN_KEY); } catch (e) { /* private mode */ }
+
+  function b64decodeUtf8(b64) {
+    const bin = atob(b64.replace(/\n/g, ""));
+    return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+  }
+  function b64encodeUtf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin);
+  }
+  class PassError extends Error {}
+
+  async function gh(path, opts = {}) {
+    const res = await fetch(API + path, {
+      ...opts,
+      cache: "no-store",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(opts.body ? { "Content-Type": "application/json" } : {}),
+      },
+    });
+    if (res.status === 401 || res.status === 403) throw new PassError("pass");
+    return res;
+  }
+  // Returns { data, sha } or null when the file doesn't exist.
+  async function readJson(path, ref) {
+    const res = await gh(path + (ref ? "?ref=" + encodeURIComponent(ref) : ""));
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error("read " + res.status);
+    const body = await res.json();
+    return { data: JSON.parse(b64decodeUtf8(body.content)), sha: body.sha };
+  }
+  // Write with optimistic concurrency; on a stale sha, re-read once and retry.
+  async function writeJson(path, data, sha, message, mergeFn) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await gh(path, {
+        method: "PUT",
+        body: JSON.stringify({
+          message, branch: "main", sha: sha || undefined,
+          content: b64encodeUtf8(JSON.stringify(data, null, 2) + "\n"),
+        }),
+      });
+      if (res.ok) return (await res.json()).content.sha;
+      if ((res.status === 409 || res.status === 422) && attempt === 0) {
+        const fresh = await readJson(path);
+        sha = fresh ? fresh.sha : undefined;
+        if (fresh && mergeFn) data = mergeFn(fresh.data);
+        continue;
+      }
+      throw new Error("write " + res.status);
+    }
+  }
+
+  // ---------------- Her controls ----------------
+  const SECTIONS = [
+    ["lead",            "Front Page Story",    "Your day, reported as breaking news"],
+    ["weather",         "The Forecast",        "Sky, temperature, umbrella verdict"],
+    ["schedule",        "Today's Engagements", "Your calendar, typeset"],
+    ["inbox",           "The Overnight Post",  "Email worth your attention, curated"],
+    ["news",            "Dispatches from Abroad", "Real headlines, briefly"],
+    ["horoscope",       "The Stars Say",       "A fresh horoscope, written for you"],
+    ["on_this_day",     "On This Day",         "Delightful history"],
+    ["word_of_the_day", "Word of the Day",     "One lovely word"],
+    ["puzzle",          "The Daily Riddle",    "Solvable over coffee"],
+    ["note",            "A Note from the Publisher", "He insists on this one"]
+  ];
+  const TONES = ["Warm & witty", "Extra romantic", "Dry & deadpan", "Just the facts"];
+  const DEFAULT_TIME = "06:00", EARLIEST = "04:30", LATEST = "12:00";
+
+  const tomorrow = new Date(Date.now() + 86400000);
+  document.getElementById("press-date").textContent =
+    "Next edition: " + tomorrow.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + ".";
+
+  const sectionsEl = document.getElementById("sections");
+  for (const [key, title, desc] of SECTIONS) {
+    const row = document.createElement("label");
+    row.className = "toggle-row";
+    const text = document.createElement("div");
+    text.className = "toggle-text";
+    const t = document.createElement("div"); t.className = "toggle-title"; t.textContent = title;
+    const d = document.createElement("div"); d.className = "toggle-desc"; d.textContent = desc;
+    text.append(t, d);
+    const sw = document.createElement("span"); sw.className = "switch";
+    const input = document.createElement("input");
+    input.type = "checkbox"; input.id = "sec-" + key; input.dataset.key = key; input.checked = true;
+    const slider = document.createElement("span"); slider.className = "slider";
+    sw.append(input, slider);
+    row.append(text, sw);
+    sectionsEl.append(row);
+  }
+  const tonesEl = document.getElementById("tones");
+  TONES.forEach((tone, i) => {
+    const chip = document.createElement("label"); chip.className = "chip";
+    const input = document.createElement("input");
+    input.type = "radio"; input.name = "tone"; input.value = tone;
+    input.id = "tone-" + i; input.checked = i === 0;
+    const span = document.createElement("span"); span.textContent = tone;
+    chip.append(input, span);
+    tonesEl.append(chip);
+  });
+  const timeEl = document.getElementById("print-time");
+  timeEl.value = DEFAULT_TIME;
+
+  const saveBtn = document.getElementById("save");
+  const statusEl = document.getElementById("status");
+  const requestEl = document.getElementById("request");
+  let prefsFile = { data: {}, sha: null };
+
+  function validTime(t) {
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(t) && t >= EARLIEST && t <= LATEST;
+  }
+  function readForm() {
+    const sections = {};
+    for (const input of sectionsEl.querySelectorAll("input[type=checkbox]"))
+      sections[input.dataset.key] = input.checked;
+    const toneInput = tonesEl.querySelector("input:checked");
+    return { sections, tone: toneInput ? toneInput.value : TONES[0],
+             special_request: requestEl.value.trim(),
+             print_time: timeEl.value };
+  }
+  function fillForm(p) {
+    for (const input of sectionsEl.querySelectorAll("input[type=checkbox]")) {
+      const v = p.sections && p.sections[input.dataset.key];
+      input.checked = v !== false;
+    }
+    let matched = false;
+    for (const input of tonesEl.querySelectorAll("input")) {
+      input.checked = input.value === p.tone;
+      matched = matched || input.checked;
+    }
+    if (!matched) tonesEl.querySelector("input").checked = true;
+    requestEl.value = typeof p.special_request === "string" ? p.special_request : "";
+    timeEl.value = validTime(p.print_time) ? p.print_time : DEFAULT_TIME;
+  }
+
+  saveBtn.addEventListener("click", async () => {
+    const form = readForm();
+    if (!validTime(form.print_time)) {
+      statusEl.className = "status err";
+      statusEl.textContent = "Pick a delivery time between 4:30 AM and noon.";
+      return;
+    }
+    saveBtn.disabled = true;
+    statusEl.className = "status";
+    statusEl.textContent = "Setting type…";
+    try {
+      const merged = { ...prefsFile.data, ...form };
+      prefsFile.sha = await writeJson("prefs.json", merged, prefsFile.sha,
+        "Reader updated tomorrow's edition", fresh => ({ ...fresh, ...form }));
+      prefsFile.data = merged;
+      statusEl.className = "status ok";
+      statusEl.textContent = "Stop the presses — tomorrow's edition is set. ✓";
+    } catch (e) {
+      handleError(e, statusEl);
+    }
+    saveBtn.disabled = false;
+  });
+
+  // ---------------- Publisher's Desk ----------------
+  const SIGNS = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+  const signSel = document.getElementById("a-sign");
+  for (const s of SIGNS) {
+    const o = document.createElement("option"); o.value = s; o.textContent = s; signSel.append(o);
+  }
+  const ADMIN_FIELDS = {
+    paper_name: "a-paper", motto: "a-motto", recipient_name: "a-recipient",
+    sender_name: "a-sender", zodiac_sign: "a-sign", city: "a-city",
+    temperature_unit: "a-unit", timezone: "a-tz", printer_email: "a-printer",
+  };
+  const adminEl = document.getElementById("admin");
+  const adminSave = document.getElementById("admin-save");
+  const adminStatus = document.getElementById("admin-status");
+  let configFile = { data: {}, sha: null };
+
+  function fillAdmin(cfg) {
+    for (const [key, id] of Object.entries(ADMIN_FIELDS)) {
+      const el = document.getElementById(id);
+      if (cfg[key] === undefined || cfg[key] === null) continue;
+      const v = String(cfg[key]);
+      el.value = v;
+      if (el.tagName === "SELECT" && el.value !== v) {
+        const o = document.createElement("option");
+        o.value = v; o.textContent = v;
+        el.append(o);
+        el.value = v;
+      }
+    }
+    document.getElementById("a-lat").value = cfg.latitude ?? "";
+    document.getElementById("a-lon").value = cfg.longitude ?? "";
+    document.getElementById("a-feeds").value = (cfg.news_feeds || []).join("\n");
+    document.getElementById("a-cals").value = (cfg.calendar_ics_urls || []).join("\n");
+  }
+  function readAdmin() {
+    const cfg = {};
+    for (const [key, id] of Object.entries(ADMIN_FIELDS))
+      cfg[key] = document.getElementById(id).value.trim();
+    cfg.latitude = parseFloat(document.getElementById("a-lat").value) || 0;
+    cfg.longitude = parseFloat(document.getElementById("a-lon").value) || 0;
+    const lines = (id) => document.getElementById(id).value.split("\n").map(s => s.trim()).filter(Boolean);
+    cfg.news_feeds = lines("a-feeds");
+    cfg.calendar_ics_urls = lines("a-cals");
+    return cfg;
+  }
+
+  adminSave.addEventListener("click", async () => {
+    const desk = readAdmin();
+    const badUrls = [...desk.news_feeds, ...desk.calendar_ics_urls].filter(u => !u.startsWith("https://"));
+    if (badUrls.length) {
+      adminStatus.className = "status err";
+      adminStatus.textContent = "Every feed and calendar link must start with https:// (change webcal:// to https://).";
+      return;
+    }
+    adminSave.disabled = true;
+    adminStatus.className = "status";
+    adminStatus.textContent = "Filing…";
+    try {
+      // Keep keys the desk doesn't edit (max_news_items, max_emails, …)
+      const merged = { ...configFile.data, ...desk };
+      configFile.sha = await writeJson("config.json", merged, configFile.sha,
+        "Publisher updated press settings", fresh => ({ ...fresh, ...desk }));
+      configFile.data = merged;
+      adminStatus.className = "status ok";
+      adminStatus.textContent = "Press settings saved — live for the next edition. ✓";
+    } catch (e) {
+      handleError(e, adminStatus);
+    }
+    adminSave.disabled = false;
+  });
+
+  // ---------------- Proof sheet ----------------
+  // Every value is set with textContent; nothing from the repo becomes markup.
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  function renderProof(doc) {
+    const c = doc.content || {};
+    const proof = document.getElementById("proof");
+    proof.replaceChildren();
+    proof.append(el("div", "p-mast", c.paper_name || "The Morning Star"));
+    proof.append(el("div", "p-date", c.date_human || ""));
+    if (c.weather) {
+      const w = c.weather;
+      proof.append(el("div", "p-weather",
+        `${w.description || ""} · high ${w.high || "?"} / low ${w.low || "?"} · rain ${w.precip_chance || "?"}`));
+    }
+    if (c.lead) {
+      proof.append(el("h3", null, c.lead.headline || ""));
+      if (c.lead.subhead) proof.append(el("div", "p-sub", c.lead.subhead));
+      for (const para of c.lead.body || []) proof.append(el("p", null, para));
+    }
+    if (Array.isArray(c.schedule)) {
+      proof.append(el("div", "p-head", "Today's Engagements"));
+      if (!c.schedule.length) proof.append(el("p", "p-item", "A gloriously blank calendar."));
+      for (const e of c.schedule) {
+        const row = el("div", "p-item");
+        row.append(el("span", "t", (e.time || "") + "  "), document.createTextNode(e.title || ""));
+        if (e.note) row.append(el("span", "m", " — " + e.note));
+        proof.append(row);
+      }
+    }
+    if (Array.isArray(c.inbox)) {
+      proof.append(el("div", "p-head", "The Overnight Post"));
+      if (!c.inbox.length) proof.append(el("p", "p-item", "Nothing new overnight."));
+      for (const m of c.inbox) {
+        const row = el("div", "p-item");
+        row.append(el("span", "t", m.from || ""), document.createTextNode(" — " + (m.subject || "")));
+        if (m.line) row.append(el("div", "m", m.line));
+        proof.append(row);
+      }
+    }
+    if (Array.isArray(c.news) && c.news.length) {
+      proof.append(el("div", "p-head", "Dispatches from Abroad"));
+      for (const n of c.news) {
+        proof.append(el("div", "p-brief-h", n.headline || ""));
+        proof.append(el("p", null, n.body || ""));
+        proof.append(el("div", "p-src", n.source || ""));
+      }
+    }
+    if (c.horoscope) {
+      proof.append(el("div", "p-head", "The Stars Say · " + (c.horoscope.sign || "")));
+      proof.append(el("p", null, c.horoscope.text || ""));
+    }
+    if (Array.isArray(c.on_this_day) && c.on_this_day.length) {
+      proof.append(el("div", "p-head", "On This Day"));
+      for (const o of c.on_this_day) {
+        const row = el("div", "p-item");
+        row.append(el("span", "t", (o.year ?? "") + " "), document.createTextNode("— " + (o.text || "")));
+        proof.append(row);
+      }
+    }
+    if (c.word_of_the_day) {
+      proof.append(el("div", "p-head", "Word of the Day"));
+      const w = c.word_of_the_day;
+      proof.append(el("p", null, `${w.word || ""} (${w.pos || ""}) — ${w.definition || ""}`));
+      if (w.usage) proof.append(el("p", "p-src", "“" + w.usage + "”"));
+    }
+    if (c.puzzle) {
+      proof.append(el("div", "p-head", "The Daily Riddle"));
+      proof.append(el("p", null, c.puzzle.question || ""));
+    }
+    if (c.note) {
+      const box = el("div", "p-note");
+      box.append(el("div", null, c.note.body || ""));
+      box.append(el("div", "t", "— " + (c.note.signature || "")));
+      proof.append(box);
+    }
+    proof.hidden = false;
+    const when = doc.generated_at ? new Date(doc.generated_at) : null;
+    let line = "Typeset " + (when && !isNaN(when) ? when.toLocaleString() : "recently")
+             + " from live data — the morning press run refetches everything.";
+    if (doc.note) line += " " + doc.note;
+    document.getElementById("proof-meta").textContent = line;
+  }
+
+  // ---------------- Sign-in & startup ----------------
+  const gateEl = document.getElementById("gate");
+  const appEl = document.getElementById("app");
+  const gateStatus = document.getElementById("gate-status");
+  const signoutBtn = document.getElementById("signout");
+
+  function handleError(e, target) {
+    target.className = "status err";
+    if (e instanceof PassError) {
+      target.textContent = "The press pass was refused — it may have expired. Ask the publisher for a new one.";
+      signoutBtn.hidden = false;
+    } else {
+      target.textContent = "Couldn't reach the press room. Check your connection and try again.";
+    }
+  }
+
+  async function start() {
+    gateEl.hidden = true;
+    appEl.hidden = false;
+    signoutBtn.hidden = false;
+    statusEl.className = "status";
+    statusEl.textContent = "Fetching tomorrow's plans…";
+    try {
+      const p = await readJson("prefs.json");
+      if (p) { prefsFile = p; fillForm(p.data); }
+      saveBtn.disabled = false;
+      statusEl.textContent = "The press room is listening.";
+    } catch (e) {
+      if (e instanceof PassError) { showGate("That press pass didn't work. Check it and try again."); return; }
+      handleError(e, statusEl);
+      return;
+    }
+    if (location.hash === "#desk") {
+      adminEl.hidden = false;
+      try {
+        const c = await readJson("config.json");
+        if (c) { configFile = c; fillAdmin(c.data); }
+        adminSave.disabled = false;
+      } catch (e) { handleError(e, adminStatus); }
+      try {
+        const proof = await readJson("data/preview.json", "claude/proof");
+        if (proof) renderProof(proof.data);
+      } catch (e) { /* no proof yet */ }
+    }
+  }
+
+  function showGate(message) {
+    appEl.hidden = true;
+    gateEl.hidden = false;
+    gateStatus.className = message ? "status err" : "status";
+    gateStatus.textContent = message || "";
+  }
+
+  document.getElementById("token-save").addEventListener("click", () => {
+    const value = document.getElementById("token-input").value.trim();
+    if (!value) return;
+    token = value;
+    try { localStorage.setItem(TOKEN_KEY, token); } catch (e) { /* kept for this visit only */ }
+    document.getElementById("token-input").value = "";
+    start();
+  });
+  signoutBtn.addEventListener("click", () => {
+    try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    token = null;
+    signoutBtn.hidden = true;
+    showGate("");
+  });
+  window.addEventListener("hashchange", () => { if (token) location.reload(); });
+
+  if (token) start(); else showGate("");
+</script>
+</body>
+</html>
